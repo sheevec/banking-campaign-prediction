@@ -1,0 +1,279 @@
+---
+title: "Benchmark Machine Learning Models for designing Bank Marketing Campaign"
+author: "Shivam Chaudhary"
+date: "3/24/2020"
+output: word_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+### Project Background 
+
+The data is related with direct marketing campaigns (phone calls) of a Portuguese banking institution. The classification goal is to predict if the client will subscribe a term deposit (variable y).
+
+ - Number of Instances: 45211
+
+ - Number of Attributes: 20
+
+Source:
+
+[Moro et al., 2014] S. Moro, P. Cortez and P. Rita. A Data-Driven Approach to Predict the Success of Bank Telemarketing. Decision Support Systems, Elsevier, 62:22-31, June 2014
+
+
+
+#### Project SCope 
+
+ Create hypertuned classification models based on different models ( Logistic, Naive baise, Decision tree, Random Forest, Gradient Boosting Machine ) 
+
+
+```{r}
+ 
+if(!require(tidyverse)){
+  install.packages("tidyverse")
+}
+
+
+library("tidyverse")
+
+
+if(!require(MASS)){
+  install.packages("MASS")
+}
+
+if(!require(rpart)){
+  install.packages("rpart")
+}
+if(!require(rpart)){
+  install.packages("rpart")
+}
+
+```
+
+```{r}
+library(caret)
+library(e1071)
+library(naivebayes)
+library(MASS)
+library(rpart)
+library(rpart.plot)
+```
+
+```{r}
+bank<-read_delim("/Users/sheeve/Downloads/bank-additional/bank-additional-full.csv",delim=";") 
+```
+
+
+```{r, echo=FALSE}
+bank %>% head(2)
+```
+
+```{r,echo=FALSE}
+bank%>% glimpse()
+```
+
+
+
+```{r}
+# Missing vlaues 
+sapply(bank, function(y) sum(is.na(y))) 
+```
+```{r}
+cat('\n\n Count of Jobs\n')
+table(bank$job)
+cat('\n\n Count of marital\n')
+table(bank$marital)
+cat('\n\n Count of Education\n')
+table(bank$education)
+cat('\n\n Count of Default\n')
+table(bank$y)
+
+```
+# Missing values 
+```{r}
+
+sapply(bank, function(y) sum(y=="unknown"))
+```
+ - Variable Cahnge -
+ To implement the classification model, we are chnaging the variable from yes and no to 1 and 0. 
+
+```{r}
+bank$y <- ifelse(bank$y=="yes",1,0)
+```
+
+   
+```{r}
+fe <- bank %>% colnames()
+fe <- fe[-11]
+
+```
+   
+   
+#### Train Test Split 
+```{r}
+set.seed(007)
+n <- nrow(bank)
+n_train <- 0.75*n
+train_indices <- sample(1:n,n_train)
+train <- bank[train_indices,fe]
+test <- bank[-train_indices,fe]
+```
+
+
+
+
+
+
+
+
+
+```{r}
+glmmodel<-glm(y~., data= train,family = "binomial")
+glmmodel %>% summary()
+```
+```{r}
+glm_pred <- predict(glmmodel,test,type = "response")
+
+```
+```{r}
+glm_pred <- ifelse(glm_pred>0.5,1,0)
+
+confusionMatrix( factor(glm_pred),factor(test$y))
+
+cm_glm_full = as.matrix(table(glm_pred,test$y))
+print(cm_glm_full)
+```
+
+ 
+```{r}
+train$y= factor(train$y)
+naive_m<- naive_bayes(y~., data=train)
+naive_m %>% summary()
+
+
+
+```
+
+```{r}
+naive_pred <- predict(naive_m,test,type = "class")
+confusionMatrix( naive_pred,factor(test$y))
+
+cm_Naive_full = as.matrix(table(naive_pred,test$y))
+print(cm_Naive_full)
+```
+# backward feature elimination
+
+```{r}
+train%>% colnames() 
+```
+
+```{r}
+fit1_LM <- stepAIC(glmmodel, direction = 'backward')
+
+```
+```{r}
+glmmodel_back<-glm(y~ job + education + default + contact + month + day_of_week +
+                  campaign + pdays + poutcome + emp.var.rate + cons.price.idx +
+                  cons.conf.idx + nr.employed, data= train,family = "binomial")
+glmmodel_back %>% summary()
+```
+```{r}
+glm_pred_back <- predict(glmmodel_back,test,type = "response")
+glm_pred_back <- ifelse(glm_pred_back>0.5,1,0)
+confusionMatrix( factor(glm_pred_back),factor(test$y))
+
+cm_glm_back_full = as.matrix(table(glm_pred_back,test$y))
+print(cm_glm_back_full)
+
+```
+
+# forward feature elimination
+```{r}
+fit1_LM <- stepAIC(glmmodel, direction = 'both')
+
+```
+Both gave same combination of variables for the model
+
+# Decision tree classifier
+```{r}
+
+tree_model = rpart(y~., data = train , method = "class")
+rpart.plot(tree_model)
+
+
+```
+```{r}
+tree_pred = predict(tree_model, test, type='class')
+confusionMatrix(factor(tree_pred),factor(test$y))
+
+cm_tree_pred_1 = as.matrix(table(tree_pred,test$y))
+print(cm_tree_pred_1)
+
+```
+```{r}
+
+
+tree_model_optimised_1= rpart(y~.-nr.employed, data = train , method = "class")
+rpart.plot(tree_model_optimised_1)
+
+```
+
+
+### Expected Value Matrix
+
+```{r}
+
+table(tree_pred,test$y) %>% as.matrix() %>% nrow
+
+### Creating a matrix
+
+Value_Matrix <-matrix(c(0,-5,-995,995), nrow = 2 )
+print (Value_Matrix)
+
+```
+```{r}
+tree_pred_1 = predict(tree_model_optimised_1, test, type='class')
+confusionMatrix(factor(tree_pred_1),factor(test$y))
+
+cm_tree_pred_2 = as.matrix(table(tree_pred_1,test$y))
+print(cm_tree_pred_2)
+```
+
+```{r}
+
+tree_model_optimised_1= rpart(y~.-emp.var.rate-cons.price.idx-cons.conf.idx-euribor3m-nr.employed-pdays, data = train , method = "class")
+rpart.plot(tree_model_optimised_1)
+
+```
+```{r}
+tree_model_optimised_2= rpart(y ~ age+job+marital+education+default+housing+loan ,data = train , method = "class")
+rpart.plot(tree_model_optimised_2)
+```
+### Cross - multiplication matrix
+
+
+```{r}
+Value_Matrix <-matrix(c(0,-5,-995,995), nrow = 2 )
+print (Value_Matrix)
+
+print((Value_Matrix * cm_glm_full))
+cat("value of the glm full: ",sum(Value_Matrix * cm_glm_full))
+
+print((Value_Matrix * cm_Naive_full))
+cat("value of the Naive Bayes full: ",sum(Value_Matrix * cm_Naive_full))
+
+print((Value_Matrix * cm_glm_back_full))
+cat("value of the glm Back model full: ",sum(Value_Matrix * cm_glm_back_full))
+
+print((Value_Matrix * cm_tree_pred_1))
+cat("value of the decision tree model_1: ",sum(Value_Matrix * cm_tree_pred_1))
+
+print((Value_Matrix * cm_tree_pred_2))
+cat("value of the decision tree model_2: ",sum(Value_Matrix * cm_tree_pred_2))
+
+
+
+
+```
+

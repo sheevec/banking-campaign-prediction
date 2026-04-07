@@ -1,0 +1,11 @@
+# R packages (install via install.packages())
+# tidyverse
+# caret
+# e1071
+# naivebayes
+# MASS
+# rpart
+# rpart.plot
+# rmarkdown
+
+# R version: 4.x recommended
